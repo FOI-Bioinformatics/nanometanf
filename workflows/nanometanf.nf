@@ -306,13 +306,17 @@ workflow NANOMETANF {
                 BatchChunkPlanner.writePlan(
                     "${params.outdir}/pipeline_info/batch_chunk_plan.json",
                     chunks_by_sample)
-                def stamp = new Date().format('yyyy-MM-dd_HH-mm-ss')
                 def ordered = BatchChunkPlanner.interleave(chunks_by_sample)
                 log.info "Batch chunking: ${by_sample.size()} sample(s), ${ordered.size()} chunk(s); first chunk ${first_files} file(s), growth x${growth}"
+                // No batch_time here: a launch-time stamp in the meta changed
+                // every task hash, so -resume (Continue) re-ran the whole run,
+                // and the files published under it (chopper counts, seqkit
+                // batch stats) were written again beside the previous launch's,
+                // which the GUI then summed. batch_id alone names a chunk and
+                // is the same for the same input.
                 return ordered.collect { id, k, files ->
                     def meta = by_sample[id].meta + [
                         batch_id: k,
-                        batch_time: stamp,
                         chunk_count: by_sample[id].chunks.size()
                     ]
                     return [meta, files]
