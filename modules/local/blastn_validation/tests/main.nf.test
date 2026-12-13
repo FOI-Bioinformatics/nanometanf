@@ -90,6 +90,8 @@ nextflow_process {
                 // ...and hit count is deduped to the 2 unique reads, keeping
                 // hit_rate bounded at <= 1.0 (the qseqid-dedup invariant).
                 { assert stats.total_reads == 2 },
+                { assert stats.reads_available == 2 },
+                { assert stats.subsampled == false },
                 { assert stats.blast_hits == 2 },
                 { assert stats.hit_rate <= 1.0 },
                 { assert stats.validation_method == 'blast' },
@@ -99,6 +101,51 @@ nextflow_process {
                 // read used to be written out as "confirmed" for a Tier 1
                 // select agent (2026-08-18 cross-repo threshold alignment).
                 { assert stats.validation_status == 'uncertain' },
+            )
+        }
+    }
+
+    test("real run: above blast_max_reads a random subsample is checked and stated") {
+        // A large reference costs about a second per read, so a task with more
+        // reads than blast_max_reads checks a subsample of that size. hit_rate
+        // is computed over the reads checked (total_reads), and reads_available
+        // records what the task was given.
+
+        tag "real"
+        tag "blast_subsample"
+
+        when {
+            params {
+                blast_max_reads = 1
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'bc01', taxid: 562 ],
+                    file("\${projectDir}/modules/local/blastn_validation/tests/fixtures/reads.fastq"),
+                    file("\${projectDir}/modules/local/blastn_validation/tests/fixtures/reference.fasta")
+                ]
+                input[1] = '1e-5'
+                input[2] = 90
+                input[3] = 5
+                input[4] = 0.5
+                input[5] = 90.0
+                """
+            }
+        }
+
+        then {
+            def tsv = path(process.out.results.get(0).get(1)).readLines().findAll { it.trim() }
+            def stats = new groovy.json.JsonSlurper().parse(file(process.out.stats.get(0).get(1)))
+            assertAll(
+                { assert process.success },
+                { assert stats.total_reads == 1 },
+                { assert stats.reads_available == 2 },
+                { assert stats.subsampled == true },
+                { assert stats.blast_hits == 1 },
+                { assert stats.hit_rate == 1.0 },
+                // Only the checked read appears in the hit table.
+                { assert tsv.collect { it.split('\t')[0] }.unique().size() == 1 },
             )
         }
     }

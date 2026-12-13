@@ -866,6 +866,14 @@
                     "fa_icon": "fas fa-tag",
                     "help_text": "JSON file {\"taxid\": \"Species name\", ...} written by Nanometa Live from the watchlist. Used as the authoritative species-name source when aggregating validation results, so names are deterministic regardless of which per-batch Kraken2 reports reach a realtime aggregation."
                 },
+                "validation_previous_aggregate": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "Optional earlier validation_results.json whose other organisms are kept in the new aggregate.",
+                    "fa_icon": "fas fa-layer-group",
+                    "help_text": "Used with --validation_only. The aggregate is rebuilt over the organisms this run checks; the entries of this file for every other organism are carried over unchanged, so a check of one organism does not drop the results of the others."
+                },
                 "taxids_to_validate": {
                     "type": ["string", "integer"],
                     "default": "auto",
@@ -901,6 +909,14 @@
                     "minimum": 1,
                     "description": "Maximum target sequences per query for BLAST.",
                     "fa_icon": "fas fa-sort-amount-down"
+                },
+                "blast_max_reads": {
+                    "type": "integer",
+                    "default": 500,
+                    "minimum": 0,
+                    "description": "Reads BLAST checks per task; more are randomly subsampled. 0 checks every read.",
+                    "fa_icon": "fas fa-compress-alt",
+                    "help_text": "BLAST against a large reference (a plant or protist genome) takes about a second per read. A task with more extracted reads than this checks a random subsample of this size, drawn with a fixed seed so a resumed run draws the same reads. hit_rate, avg_identity and total_reads then describe the subsample; reads_available records how many reads the task had. minimap2 always aligns every read."
                 },
                 "minimap2_preset": {
                     "type": "string",

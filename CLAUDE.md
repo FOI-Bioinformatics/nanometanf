@@ -332,7 +332,7 @@ sample id. Do not reintroduce a parent-directory default
 ## Development Prerequisites
 
 ```bash
-# Nextflow (>= 26.04.0)
+# Nextflow (>= 26.10.8)
 nextflow -version
 
 # nf-test (>= 0.9.5)

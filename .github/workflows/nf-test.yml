@@ -22,11 +22,11 @@ concurrency:
   cancel-in-progress: true
 
 # CI runs the current Nextflow release only. The manifest floor
-# (nextflow.config: nextflowVersion = '>=26.04.0') stays as the minimum
+# (nextflow.config: nextflowVersion = '>=26.10.8') stays as the minimum
 # the pipeline is known to parse under -- the strict v2 grammar is the
 # default from 26 on, so no parser opt-in is needed -- but the floor
 # itself is no longer exercised here. That is a deliberate trade: the
-# shipped conda environment declares `nextflow >=26.04.0` and conda
+# shipped conda environment declares `nextflow >=26.10.8` and conda
 # resolves it to the newest build available at install time, so a field
 # machine runs something close to the release CI tests, not the floor.
 #

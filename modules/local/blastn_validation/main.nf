@@ -31,6 +31,8 @@ process BLASTN_VALIDATION {
     def hit_threshold = validation_hit_rate_threshold ?: 0.5
     def identity_threshold = validation_identity_threshold ?: 90.0
     def min_reads = params.validation_min_reads ?: 10
+    // 0 is a real value (check every read), so test for null, not truthiness.
+    def max_reads = params.blast_max_reads != null ? params.blast_max_reads as int : 500
     def sample_id = meta.id
     def taxid = meta.taxid
     """
@@ -38,13 +40,29 @@ process BLASTN_VALIDATION {
     set -euo pipefail
 
     # Convert FASTQ to FASTA for BLAST
-    seqtk seq -A "${reads}" > query.fasta
+    seqtk seq -A "${reads}" > all_reads.fasta
 
-    # Count query sequences. `grep -c` prints 0 AND exits 1 on no match, so the
-    # old `|| echo 0` appended a second line and TOTAL_READS became "0\\n0" --
+    # Count sequences. `grep -c` prints 0 AND exits 1 on no match, so the
+    # old `|| echo 0` appended a second line and the count became "0\\n0" --
     # which made the arithmetic test below print "integer expression expected"
     # and only happened to reach the right branch. `|| true` keeps the count,
     # and the default fills in if grep produced nothing at all.
+    READS_AVAILABLE=\$(grep -c "^>" all_reads.fasta || true)
+    READS_AVAILABLE=\${READS_AVAILABLE:-0}
+
+    # BLAST against a large reference costs about a second per read (7,843
+    # reads against a ~350 Mb plant genome took 1 h 38 min). Above
+    # blast_max_reads the task checks a random subsample of that size. The
+    # seed is fixed, so a resumed or repeated task draws the same reads.
+    # minimap2 is not subsampled.
+    MAX_READS=${max_reads}
+    if [ "\$MAX_READS" -gt 0 ] && [ "\$READS_AVAILABLE" -gt "\$MAX_READS" ]; then
+        seqtk sample -s 11 all_reads.fasta "\$MAX_READS" > query.fasta
+        SUBSAMPLED=True
+    else
+        mv all_reads.fasta query.fasta
+        SUBSAMPLED=False
+    fi
     TOTAL_READS=\$(grep -c "^>" query.fasta || true)
     TOTAL_READS=\${TOTAL_READS:-0}
 
@@ -113,7 +131,11 @@ import sys
 from pathlib import Path
 
 blast_file = "${prefix}.blast.tsv"
+# total_reads is the number of reads BLAST checked, the denominator of
+# hit_rate; reads_available is the number the task was given.
 total_reads = \$TOTAL_READS
+reads_available = \$READS_AVAILABLE
+subsampled = \$SUBSAMPLED
 
 # Parse BLAST results.
 # Dedupe by qseqid (column 0): blastn keeps unlimited HSPs per query
@@ -171,6 +193,8 @@ stats = {
     "taxid": ${taxid},
     "validation_method": "blast",
     "total_reads": total_reads,
+    "reads_available": reads_available,
+    "subsampled": subsampled,
     "blast_hits": hits,
     "hit_rate": round(hit_rate, 6),
     "avg_identity": round(avg_identity, 2),
@@ -187,6 +211,8 @@ stats = {
 with open("${prefix}.blast_stats.json", "w") as out:
     json.dump(stats, out, indent=2)
 
+if subsampled:
+    print(f"BLAST checked a random {total_reads} of {reads_available} reads", file=sys.stderr)
 print(f"BLAST validation: {hits}/{total_reads} hits ({hit_rate*100:.1f}%), avg identity {avg_identity:.1f}%, status: {status}", file=sys.stderr)
 EOF
 
@@ -218,6 +244,8 @@ END_VERSIONS
     "taxid": ${taxid},
     "validation_method": "blast",
     "total_reads": 0,
+    "reads_available": 0,
+    "subsampled": false,
     "blast_hits": 0,
     "hit_rate": 0.0,
     "avg_identity": 0.0,

@@ -12,6 +12,9 @@ process AGGREGATE_VALIDATION_RESULTS {
     path(minimap2_stats)
     path(extraction_stats)
     path(kraken_reports)
+    // An earlier validation_results.json (params.validation_previous_aggregate)
+    // or []. Staged under its own folder: its name is this task's output name.
+    path(previous_aggregate, stageAs: 'previous_aggregate/*')
     val(validation_method)
     val(validation_hit_rate_threshold)
     val(validation_identity_threshold)
@@ -26,6 +29,9 @@ process AGGREGATE_VALIDATION_RESULTS {
 
     script:
     def pipeline_version = workflow.manifest.version ?: "dev"
+    // The organisms this run checks; an earlier aggregate's entries for them
+    // are replaced, never kept. String: a single taxid arrives as an Integer.
+    def checked_taxids = params.taxids_to_validate ? params.taxids_to_validate.toString() : ''
     """
     #!/usr/bin/env python3
 
@@ -113,6 +119,11 @@ process AGGREGATE_VALIDATION_RESULTS {
                     'kraken_reads': ext_data.get('extracted_reads', data.get('total_reads', 0)),
                     'extracted_reads': ext_data.get('extracted_reads', data.get('total_reads', 0)),
                     'blast_hits': data.get('blast_hits', 0),
+                    # What BLAST checked (the denominator of hit_rate) and what
+                    # it was given; they differ when blast_max_reads subsampled.
+                    'blast_reads_checked': data.get('total_reads', 0),
+                    'blast_reads_available': data.get('reads_available', data.get('total_reads', 0)),
+                    'blast_subsampled': bool(data.get('subsampled', False)),
                     'hit_rate': data.get('hit_rate', 0.0),
                     'avg_identity': data.get('avg_identity', 0.0),
                     'avg_coverage': data.get('avg_coverage', 0.0),
@@ -170,6 +181,30 @@ process AGGREGATE_VALIDATION_RESULTS {
                 print(f"  - {category}: {count}/{parse_totals[category]} failed", file=sys.stderr)
     if total_files > 0 and total_failures == total_files:
         print("ERROR: All validation stats files failed to parse - results will be empty!", file=sys.stderr)
+
+    # Carry over an earlier aggregate (--validation_only with
+    # --validation_previous_aggregate): its entries for organisms this run did
+    # not check are kept unchanged, so a check of one organism does not drop
+    # the results of the others. Entries of the organisms checked now are
+    # replaced by this run's, or dropped when this run produced none.
+    checked = {t.strip() for t in "${checked_taxids}".split(',') if t.strip()}
+    carried = 0
+    for previous in sorted(Path('previous_aggregate').glob('*')) if Path('previous_aggregate').is_dir() else []:
+        try:
+            with open(previous) as fh:
+                earlier = json.load(fh).get('results', {}) or {}
+        except Exception as e:
+            print(f"ERROR: the earlier aggregate {previous.name} could not be read: {e}", file=sys.stderr)
+            sys.exit(1)
+        for sample_id, entries in earlier.items():
+            for tid, entry in (entries or {}).items():
+                tid = str(tid)
+                if tid in checked or tid in results.get(sample_id, {}):
+                    continue
+                results[sample_id][tid] = entry
+                carried += 1
+    if carried:
+        print(f"Kept {carried} earlier result(s) of organisms not checked in this run", file=sys.stderr)
 
     # Calculate summary statistics
     total_samples = len(results)
