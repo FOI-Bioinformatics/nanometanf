@@ -136,6 +136,6 @@ containers:
       https: https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/84/84b92e11d04608cf8f0b0b85ff71d24d4a9e75a15a0eefed4d0f2d2d6b4e79b3/data
   conda:
     linux/amd64:
-      lock_file: modules/nf-core/chopper/.conda-lock/linux_amd64-bd-4ae8a43e228724c3_1.txt
+      lock_file: modules/local/chopper/.conda-lock/linux_amd64-bd-4ae8a43e228724c3_1.txt
     linux/arm64:
-      lock_file: modules/nf-core/chopper/.conda-lock/linux_arm64-bd-57b62781bc909af2_1.txt
+      lock_file: modules/local/chopper/.conda-lock/linux_arm64-bd-57b62781bc909af2_1.txt
