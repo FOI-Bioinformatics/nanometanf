@@ -37,13 +37,14 @@ concurrency:
 
 jobs:
   test:
-    name: Run nf-test (shard ${{ matrix.shard }}/4)
+    name: Run nf-test (shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     # Hard cap the nf-test run so a stuck realtime / watchPath test
-    # cannot consume the default 6 h GitHub job budget. A shard is
-    # roughly 10 min of tests plus ~2 min of setup; 20 min is a
-    # generous ceiling.
-    timeout-minutes: 20
+    # cannot consume the default 6 h GitHub job budget. With four shards
+    # a shard took 17 to 18 min by 2026-11-24 and one passed the 20 min
+    # cap on 2026-12-14 (cancelled, no test failed); six shards should
+    # take about 12 min each, and 25 min leaves room for growth.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -57,13 +58,16 @@ jobs:
         # test exceeds 60 s. So ~19 of the 40 min was startup cost, and
         # making individual tests faster had little to give.
         #
-        # Sharding four ways cuts wall clock to ~11 min at the same total
-        # runner minutes. Round-robin balances by test count, which is the
+        # Sharding cuts wall clock at the same total runner minutes (four
+        # ways gave ~11 min when this was written; six since 2026-12-14,
+        # when the suite had grown past what four shards finished in
+        # 20 min). Round-robin balances by test count, which is the
         # right strategy here precisely because the duration distribution
-        # is flat. Verified locally that 1..4/4 partition the file list
-        # below exactly: 40 + 40 + 39 + 39 = 158 tests, and the union is
-        # identical to the unsharded run -- no test dropped, none doubled.
-        shard: [1, 2, 3, 4]
+        # is flat. When four shards were introduced, 1..4/4 partitioned
+        # the file list below exactly (40 + 40 + 39 + 39 = 158 tests): no
+        # test dropped, none doubled; round-robin partitions any shard
+        # count the same way.
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -124,7 +128,7 @@ jobs:
         # makes an unlisted test file a CI failure instead of a silent gap.
         run: |
           nf-test test --profile test,docker \
-            --shard ${{ matrix.shard }}/4 --shard-strategy round-robin \
+            --shard ${{ matrix.shard }}/6 --shard-strategy round-robin \
             --tag fast --tag core --tag stub --tag integration \
             tests/barcode_discovery.nf.test \
             tests/batch_chunking_structure.nf.test \
