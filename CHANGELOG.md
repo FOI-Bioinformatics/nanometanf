@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-14
+
+Takes the `--validation_previous_aggregate` that Nanometa Live's on-demand
+check sends, so a check of one organism keeps the other organisms' results;
+the next Nanometa Live release requires this version.
+BLAST checks at most `blast_max_reads` reads per organism and sample (a
+random subsample above it, default 500), CHOPPER keeps the read counts it
+reports, and a resumed batch run reuses its tasks. Requires Nextflow 26.10.8.
+
 ### Changed
 
 - **Nextflow 26.10.8 or later is required** (`manifest.nextflowVersion`,
