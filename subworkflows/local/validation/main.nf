@@ -665,6 +665,7 @@ workflow VALIDATION {
         [],
         [],
         [],
+        [],
         validation_method,
         params.validation_hit_rate_threshold ?: 0.5,
         params.validation_identity_threshold ?: 90.0
@@ -685,11 +686,18 @@ workflow VALIDATION {
         .combine(ch_no_batches)
         .map { reports, none -> reports }
 
+    // An on-demand check (--validation_only) names the organisms it checks and
+    // hands the aggregate it would otherwise replace: the other organisms'
+    // entries are carried over (Nanometa Live passes a copy of the file).
+    def previous_aggregate = params.validation_previous_aggregate ?
+        file(params.validation_previous_aggregate, checkIfExists: true) : []
+
     AGGREGATE_VALIDATION_RESULTS(
         ch_blast_stats.collect().ifEmpty([]),
         ch_minimap2_stats.collect().ifEmpty([]),
         ch_extraction_stats.collect().ifEmpty([]),
         ch_plain_reports,
+        previous_aggregate,
         validation_method,
         params.validation_hit_rate_threshold ?: 0.5,
         params.validation_identity_threshold ?: 90.0

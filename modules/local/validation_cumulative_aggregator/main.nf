@@ -252,15 +252,22 @@ hit_threshold = ${hit_threshold}
 identity_threshold = ${identity_threshold}
 min_reads = ${min_reads}
 
-def total_reads_of(path):
+def batch_stats_of(path):
     if path and Path(path).exists() and Path(path).stat().st_size > 0:
         try:
-            return int(json.load(open(path)).get("total_reads", 0) or 0)
+            return json.load(open(path))
         except Exception:
-            return 0
-    return 0
+            return {}
+    return {}
 
-cum_total = sum(total_reads_of(p) for p in sorted(Path(".").glob("batch_stats_*")))
+# total_reads is what BLAST checked in a batch (a subsample above
+# blast_max_reads), the denominator of hit_rate; reads_available is what the
+# batch had. A batch written before reads_available existed checked them all.
+batches = [batch_stats_of(p) for p in sorted(Path(".").glob("batch_stats_*"))]
+cum_total = sum(int(b.get("total_reads", 0) or 0) for b in batches)
+cum_available = sum(int(b.get("reads_available", b.get("total_reads", 0)) or 0)
+                    for b in batches)
+subsampled = any(bool(b.get("subsampled")) for b in batches)
 
 hits = 0
 seen = set()
@@ -300,6 +307,8 @@ stats = {
     "taxid": ${taxid},
     "validation_method": "blast",
     "total_reads": cum_total,
+    "reads_available": cum_available,
+    "subsampled": subsampled,
     "blast_hits": hits,
     "hit_rate": round(hit_rate, 6),
     "avg_identity": round(avg_identity, 2),
@@ -338,7 +347,7 @@ END_VERSIONS
     } else {
         """
         touch "${prefix}.blast.tsv"
-        echo '{"sample_id": "${meta.id}", "taxid": ${taxid}, "validation_method": "blast", "total_reads": 0, "blast_hits": 0, "hit_rate": 0.0, "avg_identity": 0.0, "avg_coverage": 0.0, "min_evalue": 1.0, "validation_status": "rejected", "thresholds": {"evalue": "1e-10", "perc_identity": 90, "max_target_seqs": 1}}' > "${prefix}.blast_stats.json"
+        echo '{"sample_id": "${meta.id}", "taxid": ${taxid}, "validation_method": "blast", "total_reads": 0, "reads_available": 0, "subsampled": false, "blast_hits": 0, "hit_rate": 0.0, "avg_identity": 0.0, "avg_coverage": 0.0, "min_evalue": 1.0, "validation_status": "rejected", "thresholds": {"evalue": "1e-10", "perc_identity": 90, "max_target_seqs": 1}}' > "${prefix}.blast_stats.json"
 
         cat <<-END_VERSIONS > versions.yml
 "${task.process}":

@@ -257,6 +257,25 @@ nextflow_pipeline {
             assert nanoplot_reads('barcode01') > nanoplot_reads('barcode02') :
                 "the three-file sample carries no more reads than the one-file sample"
 
+            // A chunk's published files are named by its batch id alone. A
+            // launch-time stamp in the chunk's meta changed every task hash,
+            // so -resume re-ran the whole run, and the copy a resumed launch
+            // published sat beside the first one, which Nanometa Live summed
+            // (Phase 5 rehearsal, 2026-12-13). Chopper's counts and the SeqKit
+            // batch stats are both published per chunk.
+            ['barcode01': 2, 'barcode02': 1].each { sample, chunks ->
+                def expected = { suffix ->
+                    (0..<chunks).collect { "${sample}.${it}.${suffix}".toString() }.sort()
+                }
+                def listed = { dir ->
+                    def d = new File("${outputDir}/${dir}")
+                    assert d.exists() : "${sample}: no ${dir} directory"
+                    return d.listFiles()*.name.findAll { !it.startsWith('.') }.sort()
+                }
+                assert listed("chopper/${sample}/counts") == expected('chopper_counts.txt')
+                assert listed("seqkit/${sample}/batch_stats") == expected('tsv')
+            }
+
             // FastQC reports per file, so the one task for barcode01 emits one
             // report per chunk rather than one for the sample. They no longer
             // overwrite each other on publish, as the per-chunk tasks did.

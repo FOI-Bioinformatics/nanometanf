@@ -404,11 +404,14 @@ nextflow_workflow {
     // and gave every later batch a null report.
     //
     // Two batches of one sample. Batch 0's report lands at once; batch 1's
-    // arrives 25 s later and the channel closes only then, as a live
+    // is released 45 s later and the channel closes only then, as a live
     // watcher's does. With the old wiring both extractions are submitted
-    // together after the close (0 s apart); with per-batch pairing batch 0's
-    // extraction is submitted when its own report lands, ~25 s before batch
-    // 1's.
+    // after the close; with per-batch pairing batch 0's extraction, and its
+    // minimap2 step, are submitted before batch 1's report is released.
+    // The release time is written to a file and the submissions are
+    // compared with it, not with each other: under the conda profile each
+    // nf-test run builds its environments in its own work folder, which
+    // delays the first task of each process by 10 s or more.
     test("a real-time batch is validated when its report lands, not when the run ends") {
 
         options "-stub"
@@ -424,7 +427,11 @@ nextflow_workflow {
                 input[0] = Channel.of([ meta0, reads ], [ meta1, reads ])
                 input[1] = Channel.of([ meta0, kout ], [ meta1, kout ])
                 input[2] = Channel.of([ meta0, report ])
-                    .mix(Channel.of([ meta1, report ]).map { Thread.sleep(25000); it })
+                    .mix(Channel.of([ meta1, report ]).map { v ->
+                        Thread.sleep(45000)
+                        file('${outputDir}/batch1_released.txt').text = System.currentTimeMillis().toString()
+                        v
+                    })
                 input[3] = file('${projectDir}/tests/fixtures/validation/test_genomes.json')
                 input[4] = '562'
                 input[5] = 'minimap2'
@@ -473,16 +480,20 @@ nextflow_workflow {
             assert extract_at.size() == 2 : "submitted tasks: ${submitted}"
             assert first_minimap != null : "no minimap2 task submitted: ${submitted}"
 
-            // Batch 1's report is held back 25 s. Its extraction must be
-            // submitted well after batch 0's (the old wiring submitted both
-            // within milliseconds, after the channel closed), and batch 0's
-            // minimap2 step must have been submitted before it.
-            def gap_s = (extract_at[1] - extract_at[0]) / 1000.0
-            assert gap_s >= 15 :
-                "both extractions were submitted ${gap_s} s apart -- " +
-                "held until the report channel closed: ${submitted}"
-            assert first_minimap < extract_at[1] :
-                "batch 1's extraction was submitted before batch 0's validation ran: ${submitted}"
+            // Batch 1's report is held back 45 s. Batch 0's extraction and
+            // its minimap2 step must be submitted before that report is
+            // released (the old wiring submitted both extractions after the
+            // channel closed), and batch 1's extraction after it.
+            def released_file = new File("${outputDir}/batch1_released.txt")
+            assert released_file.exists() : "batch 1's report was never released"
+            def released_at = released_file.text.trim() as long
+            assert extract_at[0] < released_at :
+                "batch 0's extraction was submitted ${(extract_at[0] - released_at) / 1000.0} s " +
+                "after batch 1's report was released -- held until the report channel closed: ${submitted}"
+            assert first_minimap < released_at :
+                "batch 0's minimap2 step was submitted after batch 1's report was released: ${submitted}"
+            assert extract_at[1] >= released_at :
+                "batch 1's extraction was submitted before its report was released: ${submitted}"
         }
     }
 }

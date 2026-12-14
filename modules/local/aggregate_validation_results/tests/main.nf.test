@@ -29,9 +29,10 @@ nextflow_process {
                 input[1] = file("${outputDir}/minimap2_stub.json")
                 input[2] = file("${outputDir}/extraction_stub.json")
                 input[3] = file("${outputDir}/kraken_stub.report.txt")
-                input[4] = 'blast'
-                input[5] = 0.5
-                input[6] = 90.0
+                input[4] = []
+                input[5] = 'blast'
+                input[6] = 0.5
+                input[7] = 90.0
                 """
             }
         }
@@ -82,9 +83,10 @@ nextflow_process {
                 input[1] = file("${outputDir}/barcode01_taxid562.minimap2_stats.json")
                 input[2] = file("${outputDir}/barcode01_taxid562_extraction_stats.json")
                 input[3] = file("${outputDir}/barcode01.kraken2.report.txt")
-                input[4] = 'both'
-                input[5] = 0.5
-                input[6] = 90.0
+                input[4] = []
+                input[5] = 'both'
+                input[6] = 0.5
+                input[7] = 90.0
                 """
             }
         }
@@ -134,9 +136,10 @@ nextflow_process {
                 input[1] = file("${outputDir}/barcode01_taxid1280.minimap2_stats.json")
                 input[2] = file("${outputDir}/empty_extraction_stats.json")
                 input[3] = file("${outputDir}/barcode01.kraken2.report.txt")
-                input[4] = 'both'
-                input[5] = 0.5
-                input[6] = 90.0
+                input[4] = []
+                input[5] = 'both'
+                input[6] = 0.5
+                input[7] = 90.0
                 """
             }
         }
@@ -150,6 +153,73 @@ nextflow_process {
                 { assert bc01['562'].blast_hits == 80 },
                 { assert bc01['1280'].validation_method == 'minimap2' },
                 { assert bc01['1280'].mapped_reads == 45 },
+            )
+        }
+    }
+
+    test("an earlier aggregate keeps the organisms not checked now") {
+        // An on-demand check hands one organism and the aggregate it would
+        // replace. The other organisms' entries are carried over unchanged;
+        // the checked organism's are this run's (or gone, where this run
+        // produced none). The BLAST entry also states the subsample.
+
+        tag "aggregate_merge"
+
+        setup {
+            file("${outputDir}/prev").mkdirs()
+            file("${outputDir}/prev/validation_results.json").text = """
+{"results": {
+  "barcode01": {
+    "562":  {"taxid": 562, "validation_method": "blast", "blast_hits": 3, "validation_status": "rejected"},
+    "1280": {"taxid": 1280, "validation_method": "minimap2", "mapped_reads": 45, "validation_status": "confirmed"}
+  },
+  "barcode02": {
+    "562":  {"taxid": 562, "validation_method": "blast", "blast_hits": 7, "validation_status": "uncertain"}
+  }
+}}
+"""
+            file("${outputDir}/barcode01_taxid562.blast_stats.json").text = """
+{"sample_id": "barcode01", "taxid": 562, "total_reads": 500, "reads_available": 7843,
+ "subsampled": true, "blast_hits": 450, "hit_rate": 0.9, "avg_identity": 97.0,
+ "validation_status": "confirmed"}
+"""
+        }
+
+        when {
+            params {
+                taxids_to_validate = 562
+            }
+            process {
+                """
+                input[0] = file("${outputDir}/barcode01_taxid562.blast_stats.json")
+                input[1] = []
+                input[2] = []
+                input[3] = []
+                input[4] = file("${outputDir}/prev/validation_results.json")
+                input[5] = 'blast'
+                input[6] = 0.5
+                input[7] = 90.0
+                """
+            }
+        }
+
+        then {
+            def out = new groovy.json.JsonSlurper().parse(file(process.out.json.get(0)))
+            def bc01 = out.results['barcode01']
+            assertAll(
+                { assert process.success },
+                // The checked organism is this run's...
+                { assert bc01['562'].blast_hits == 450 },
+                { assert bc01['562'].blast_reads_checked == 500 },
+                { assert bc01['562'].blast_reads_available == 7843 },
+                { assert bc01['562'].blast_subsampled == true },
+                // ...another organism is carried over unchanged...
+                { assert bc01['1280'].mapped_reads == 45 },
+                { assert bc01['1280'].validation_status == 'confirmed' },
+                // ...and an earlier entry of the checked organism without a
+                // new result is not kept.
+                { assert !out.results.containsKey('barcode02') || !out.results['barcode02'].containsKey('562') },
+                { assert out.summary.total_taxids_validated == 2 },
             )
         }
     }

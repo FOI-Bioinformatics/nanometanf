@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-14
+
+Takes the `--validation_previous_aggregate` that Nanometa Live's on-demand
+check sends, so a check of one organism keeps the other organisms' results;
+the next Nanometa Live release requires this version.
+BLAST checks at most `blast_max_reads` reads per organism and sample (a
+random subsample above it, default 500), CHOPPER keeps the read counts it
+reports, and a resumed batch run reuses its tasks. Requires Nextflow 26.10.8.
+
+### Changed
+
+- **Nextflow 26.10.8 or later is required** (`manifest.nextflowVersion`,
+  raised from 26.04.0). The CI matrix runs 26.10.8 and the current release.
+- **BLAST checks at most `blast_max_reads` reads per task** (new parameter,
+  default 500; 0 checks every read). BLAST against a large reference costs
+  about a second per read: 7,843 reads against a ~350 Mb plant genome took
+  1 h 38 min. Above the cap the task checks a random subsample drawn with a
+  fixed seed (`seqtk sample -s 11`), so a resumed run draws the same reads.
+  `blast_stats.json` gains `reads_available` and `subsampled`;
+  `total_reads` is the number of reads checked, the denominator of
+  `hit_rate`. The cumulative aggregator sums both counts, and the validation
+  aggregate carries `blast_reads_checked`, `blast_reads_available` and
+  `blast_subsampled`. minimap2 still aligns every read. Pinned in
+  `modules/local/blastn_validation/tests` ("above blast_max_reads a random
+  subsample is checked and stated").
+- **A chunk's meta carries no launch time** (batch mode). Each chunk was
+  stamped with `batch_time` from `new Date()`, which changed every task hash,
+  so `-resume` re-ran the whole run, and the chopper counts and SeqKit batch
+  statistics a resumed launch published under the new stamp sat beside the
+  previous launch's, which Nanometa Live sums. A chunk is now named by its
+  `batch_id` alone (`tests/batch_chunking_structure.nf.test`). Real time
+  keeps its stamp.
+
+### Added
+
+- **`--validation_previous_aggregate`** (with `--validation_only`): an
+  earlier `validation_results.json` whose entries for the organisms this run
+  does not check are carried over into the new aggregate unchanged. Nanometa
+  Live's on-demand check validates one organism and hands a copy of the
+  run's aggregate, so the check no longer drops the other organisms' results
+  and no longer has to validate every organism of the run again. Pinned in
+  `modules/local/aggregate_validation_results/tests` ("an earlier aggregate
+  keeps the organisms not checked now").
+
+- **CHOPPER keeps the read counts it reports.** chopper prints
+  `Kept K reads out of N reads` to standard error and writes no other record
+  of how many reads it received, so a chopper run had no count of the reads
+  before filtering: Nanometa Live showed "not recorded" and the operators of
+  the October 2026 Barcelona exercise could not compare the run with
+  MinKNOW. The standard error is now the module's `counts` output, published
+  per task to `chopper/<sample>/counts/<sample>.<batch>.chopper_counts.txt`
+  (the batch id, preceded by the batch's time in real time, as the SeqKit
+  batch files are named, so batches do not overwrite each other); a trap copies it back to the task's standard error so a failure
+  still shows chopper's message. The module is now a local copy of
+  nf-core/modules chopper at `7b3452a` (`modules/local/chopper`): the module
+  linter compares a patched module's original `meta.yml` with its patched
+  `main.nf`, so a patch that adds an output cannot pass lint. Pinned in
+  `modules/local/chopper/tests/main.nf.test` and by a layout assertion in
+  `tests/chopper_specific.nf.test`.
+
 ## [1.12.0] - 2026-11-24
 
 Accepts every parameter shape Nanometa Live sends: a digit-only
