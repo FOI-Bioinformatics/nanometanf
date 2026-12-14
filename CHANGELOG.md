@@ -64,7 +64,7 @@ reports, and a resumed batch run reuses its tasks. Requires Nextflow 26.10.8.
   nf-core/modules chopper at `7b3452a` (`modules/local/chopper`): the module
   linter compares a patched module's original `meta.yml` with its patched
   `main.nf`, so a patch that adds an output cannot pass lint. Pinned in
-  `tests/chopper_read_counts.nf.test` and by a layout assertion in
+  `modules/local/chopper/tests/main.nf.test` and by a layout assertion in
   `tests/chopper_specific.nf.test`.
 
 ## [1.12.0] - 2026-11-24
