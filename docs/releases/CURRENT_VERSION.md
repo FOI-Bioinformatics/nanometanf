@@ -1,178 +1,140 @@
 # Current version status
 
-**Last updated:** 2026-05-04
+**Last updated:** 2026-12-15
 
 ---
 
 ## Recommended versions
 
-### Production: v1.5.0
+### Release: v1.12.1 (2026-12-14)
 
-**Release date:** 2026-04 (initial; v1.5.x is the active line)
-**nf-core compliance:** 96/100
+Use this for new deployments. Requirements:
 
-Streaming Kraken2 architecture with per-sample parallelism, append-only
-batch storage, incremental taxid counting, and backpressure controls.
-Internal benchmarks show roughly 4-5x throughput improvement on runs
-with 12+ barcodes compared with v1.3.x. Use this for new deployments.
+- Nextflow 26.10.8 or later (`manifest.nextflowVersion`)
+- nf-schema 3.0.0 (resolved by Nextflow; must be in the plugin cache for an
+  offline run)
 
-See [`v1.5.0.md`](v1.5.0.md) for the full release notes.
+What it changes against v1.12.0 (full list in the
+[changelog](../../CHANGELOG.md)):
 
-### Development: v1.5.1dev
+- `--validation_previous_aggregate` (with `--validation_only`): the entries
+  of an earlier `validation_results.json` for organisms the launch does not
+  check are carried over unchanged, so an on-demand check of one organism
+  keeps the other organisms' results.
+- BLAST checks at most `blast_max_reads` reads per task (default 500; 0
+  checks every read). Above the cap a random subsample is drawn with a fixed
+  seed; `blast_stats.json` states `reads_available` and `subsampled`, and
+  minimap2 still aligns every read.
+- A batch-mode chunk is named by its `batch_id` alone, so `-resume` reuses
+  its tasks; real time keeps its time stamp.
+- CHOPPER publishes the read counts it reports
+  (`chopper/<sample>/counts/<sample>.<batch>.chopper_counts.txt`), so the
+  reads before filtering are recorded.
 
-**Status:** active development on the `dev` branch
-**Stability:** unstable; expect schema and parameter changes between
-commits.
+### Development: v1.12.2dev
 
-Use for contributing or for testing fixes before they ship.
+The `dev` branch. Parameters and output layout may change between commits;
+use it for contributing or for testing fixes before a release.
+
+---
+
+## Nanometa Live compatibility
+
+Nanometa Live and nanometanf are released together, and Nanometa Live
+refuses a pipeline checkout below its floor by version.
+
+| Nanometa Live        | nanometanf | Nextflow   |
+| -------------------- | ---------- | ---------- |
+| release after 0.20.x | 1.12.1     | >= 26.10.8 |
+| 0.20.x               | 1.12.0     | >= 26.04.0 |
+| 0.19.x               | 1.11.0     | >= 26.04.0 |
+| 0.18.x               | 1.10.0     | >= 26.04.0 |
+| 0.17.x               | 1.9.0      | >= 26.04.0 |
+
+Nanometa Live's README holds the authoritative matrix.
 
 ---
 
 ## Version matrix
 
-| Version    | Status         | Recommendation                        |
-| ---------- | -------------- | ------------------------------------- |
-| v1.5.1dev  | Development    | Contributors and pre-release testing  |
-| **v1.5.0** | **Production** | **Use this**                          |
-| v1.3.3     | Beta           | Superseded by v1.5.0                  |
-| v1.3.1     | Hotfix         | Superseded by v1.5.0                  |
-| v1.3.0     | **Broken**     | **Do not use** -- parse-time error    |
-| v1.2.0     | Legacy stable  | Use only if v1.5.0 cannot be deployed |
+| Version     | Date       | Status                                                |
+| ----------- | ---------- | ----------------------------------------------------- |
+| v1.12.2dev  | --         | Development (`dev`)                                   |
+| **v1.12.1** | 2026-12-14 | **Current release**                                   |
+| v1.12.0     | 2026-11-24 | Superseded; Nanometa Live 0.20.x                      |
+| v1.11.0     | 2026-09-10 | Superseded; batch chunking (first report per barcode) |
+| v1.10.0     | 2026-09-04 | Superseded; assembly depth gate                       |
+| v1.9.0      | 2026-09-03 | Superseded                                            |
+| v1.8.0      | 2026-09-02 | Superseded; real-time stop and continue               |
+| v1.7.1      | 2026-08-25 | Superseded                                            |
+| v1.7.0      | 2026-08-19 | Superseded                                            |
+| v1.6.1      | 2026-08-17 | Superseded                                            |
+| v1.6.0      | 2026-08-15 | Superseded                                            |
+| v1.5.0      | 2026-02-09 | Superseded                                            |
+| v1.4.0      | 2025-11-09 | Superseded                                            |
+| v1.3.0      | 2025-10-20 | **Broken: do not use** (parse-time error)             |
+
+Dates are those of the git tags. Release notes from v1.6.0 on are in the
+[changelog](../../CHANGELOG.md); the files in this folder cover v1.2.0 to
+v1.5.0.
 
 ---
 
-## Critical issue: v1.3.0 is broken
+## Known issue: v1.3.0 is broken
 
 v1.3.0 fails at parse time with `No such variable:
-KRAKEN2_INCREMENTAL_CLASSIFIER`. The hotfix v1.3.1 was published the
-following day; v1.5.0 is the current recommended version. Full
-details and the original release-note record are at
-[`v1.3.0.md`](v1.3.0.md) (with a banner at the top) and
+KRAKEN2_INCREMENTAL_CLASSIFIER`. v1.3.1 fixed it the same day. Details:
+[`v1.3.0.md`](v1.3.0.md) and
 [`docs/validation/v1.3.0_warning.md`](../validation/v1.3.0_warning.md).
-
----
-
-## Version selection guide
-
-### For production
-
-Use **v1.5.0**. The v1.5 line incorporates everything from the v1.3.x
-line (PromethION optimizations, multi-tool QC, Chopper as default) plus
-the streaming classification architecture.
-
-### For high-throughput real-time runs
-
-Use **v1.5.0** with `--kraken2_enable_incremental true` and
-appropriate values for `--max_concurrent_batches` and
-`--max_classification_forks`. See
-[`docs/user/realtime_processing.md`](../user/realtime_processing.md).
-
-### For development
-
-Use the `dev` branch (currently v1.5.1dev) for contributing or testing
-features that have not yet shipped.
-
----
-
-## Key v1.5.0 features
-
-**Streaming classification architecture:**
-
-- Per-sample parallel processing (no global `maxForks 1` bottleneck)
-- Append-only batch file storage
-- Incremental taxid counting without cumulative file re-reads
-- Atomic index updates to prevent race conditions
-- End-of-session aggregation for final cumulative files
-
-**Concurrency parameters (defaults shown):**
-
-```bash
---max_concurrent_batches 4      # ADVISORY ONLY: logged, not enforced (audit P2.9)
---max_classification_forks 4    # Max parallel Kraken2 jobs -- a GLOBAL cap, not per sample
---max_nanoplot_forks 2          # Max parallel NanoPlot jobs
---report_write_interval 1       # Batches between cumulative-report writes
---kraken2_enable_incremental false
-```
-
-Corrected 2026-10-27: this block previously showed `8` for
-`--max_classification_forks`, `true` for `--kraken2_enable_incremental` and a
-`--kraken2_sync_interval` parameter. The first two were never the defaults in
-`nextflow.config`, and the third has never existed -- the real knob for how
-often the cumulative report is rewritten is `--report_write_interval`. Raising
-`--max_classification_forks` above `max_cpus / 4` is also inert, because the
-per-task CPU request is `max(4, max_cpus / forks)`.
-
-**Output structure (per sample):**
-
-```
-outdir/kraken2/{sample_id}/
-|-- batches/batch_N.kraken2.output.txt
-|-- batch_reports/batch_N.kraken2.report.txt
-|-- index.json
-|-- taxid_counts.json
-`-- stats/
-```
-
-End-of-session aggregation rebuilds the cumulative
-`{sample_id}.cumulative.kraken2.{output,report}.txt` files; the
-dashboard updates progressively from `batch_reports/` during a run.
 
 ---
 
 ## Installation
 
 ```bash
-# Production (v1.5.0)
-nextflow run foi-bioinformatics/nanometanf -r 1.5.0 \
+# Release
+nextflow run foi-bioinformatics/nanometanf -r 1.12.1 \
     --input samplesheet.csv \
     --outdir results \
+    --kraken2_db /path/to/kraken2_db \
     -profile conda
 
-# Development (dev branch)
+# Development
 nextflow run foi-bioinformatics/nanometanf -r dev \
-    --realtime_mode \
-    --kraken2_enable_incremental true \
     --input samplesheet.csv \
     --outdir results \
+    --kraken2_db /path/to/kraken2_db \
     -profile conda
 ```
 
-The conda profile is recommended; `docker` and `singularity` are also
-supported.
+`docker` and `singularity` profiles are also supported. Batch mode
+classifies each sample in growing chunks by default (`batch_chunking`), so
+every barcode has a preliminary report after one round; real-time mode
+(`--realtime_mode`) always classifies incrementally. See
+[`docs/usage.md`](../usage.md) and
+[`docs/user/realtime_processing.md`](../user/realtime_processing.md).
 
 ---
 
-## Migration paths
+## Upgrading
 
-### From v1.2.0 to v1.5.0
-
-No breaking changes for standard usage. New optional concurrency
-parameters; the output directory layout for Kraken2 has moved to
-per-sample subdirectories with `batches/` and `batch_reports/`.
-Nanometa Live JSON outputs are unchanged.
-
-See [`MIGRATION_GUIDE.md`](MIGRATION_GUIDE.md) for the parameter
-mapping and a step-by-step upgrade.
-
-### From v1.3.x to v1.5.0
-
-The v1.3.x stream-classifier-as-flag work is replaced by the integrated
-streaming architecture in v1.5. Remove any references to
-`KRAKEN2_INCREMENTAL_CLASSIFIER` in custom configs (the module is
-internal and should not be referenced directly). The
-`--kraken2_enable_incremental` parameter remains.
+- **From v1.12.0:** install Nextflow 26.10.8 or later. No parameter was
+  removed. A batch run started under v1.12.0 resumes none of its tasks under
+  v1.12.1 (under v1.12.0 it resumed none either: every chunk carried its
+  launch time); a batch run started under v1.12.1 does.
+- **From v1.11.0 or earlier:** see the v1.12.0 section of the changelog
+  (nf-schema 3.0.0, which validates values that are `false`, so a
+  non-boolean parameter must not be sent as `false`).
+- **From v1.5.0 or earlier:** see [`MIGRATION_GUIDE.md`](MIGRATION_GUIDE.md)
+  and the changelog sections of each release in between.
 
 ---
 
 ## Quick links
 
-- [Release notes index](./)
-- [v1.5.0](v1.5.0.md) -- current release
-- [Migration guide](MIGRATION_GUIDE.md)
 - [Changelog](../../CHANGELOG.md)
+- [Migration guide](MIGRATION_GUIDE.md)
+- [Release process](../development/RELEASE_PROCESS.md)
 - [GitHub releases](https://github.com/foi-bioinformatics/nanometanf/releases)
 
----
-
-**Maintained by:** foi-bioinformatics team
 **Update frequency:** at each release.
