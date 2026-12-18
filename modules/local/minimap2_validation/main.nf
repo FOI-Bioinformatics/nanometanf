@@ -49,9 +49,14 @@ process MINIMAP2_VALIDATION {
     fi
 
     if [ "\$TOTAL_READS" -gt 0 ]; then
-        # Run minimap2
+        # Run minimap2 with a base-level alignment (-c), so the identity
+        # below is measured (the de:f tag, and exact nmatch/alen columns).
+        # Without -c the only identity is dv:f, an estimate from seed matches
+        # that read 99.4% for reads whose base-level identity was 88.6% (the
+        # air-gapped rig, 2026-12-18; BLAST gave 90 to 94% on the same reads).
         minimap2 \\
             -x ${preset} \\
+            -c \\
             -t ${task.cpus} \\
             --secondary=no \\
             -o "${prefix}.paf" \\
@@ -149,13 +154,15 @@ process MINIMAP2_VALIDATION {
                 mapq_sum += mapq
                 mapq_n++
 
-                # Prefer dv:f: tag for identity; fall back to nmatch/alen
+                # Identity from the base-level alignment: the gap-compressed
+                # divergence de:f, else matches over the alignment block.
+                # Never dv:f, the seed-based estimate (see the minimap2 call).
                 identity = -1
                 for (i = 13; i <= NF; i++) {
-                    if (\$i ~ /^dv:f:/) {
+                    if (\$i ~ /^de:f:/) {
                         split(\$i, parts, ":")
-                        dv = parts[3] + 0
-                        identity = (1.0 - dv) * 100
+                        de = parts[3] + 0
+                        identity = (1.0 - de) * 100
                         break
                     }
                 }

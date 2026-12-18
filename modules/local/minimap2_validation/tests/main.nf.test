@@ -101,6 +101,48 @@ nextflow_process {
         }
     }
 
+    test("real run: identity is measured from a base-level alignment") {
+        // 60 reads of 2,000 bp from the reference with about 12% errors
+        // (substitutions, insertions, deletions; fixed seed). Without a
+        // base-level alignment minimap2 has only the dv:f tag, an estimate
+        // from seed matches, which read 99.8% here and 99.4% for Listeria
+        // reads on the air-gapped rig (2026-12-18) whose base-level identity
+        // was 88.6%, while BLAST on the same reads gave 90 to 94%. A
+        // confirmation must not claim an identity the reads do not have.
+
+        tag "real"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'bc03', taxid: 7777 ],
+                    file("\${projectDir}/modules/local/minimap2_validation/tests/fixtures/reads_noisy.fastq"),
+                    file("\${projectDir}/modules/local/minimap2_validation/tests/fixtures/reference.fasta")
+                ]
+                input[1] = 'map-ont'
+                input[2] = 10
+                input[3] = 0.5
+                input[4] = 90.0
+                """
+            }
+        }
+
+        then {
+            def stats = new groovy.json.JsonSlurper().parse(file(process.out.stats.get(0).get(1)))
+            assertAll(
+                { assert process.success },
+                { assert stats.mapped_reads >= 55 },
+                // Gap-compressed identity of a base-level alignment: 89.1%
+                // with minimap2 2.28 on this fixture.
+                { assert stats.avg_identity >= 86.0 },
+                { assert stats.avg_identity <= 92.0 },
+                // Below the 90% identity floor: not confirmed.
+                { assert stats.validation_status != 'confirmed' },
+            )
+        }
+    }
+
     test("real run: breadth is merged per contig and divided by the whole reference") {
         // A two-contig reference: contig_a is 20,000 bp with reads tiling its
         // first 10,000, contig_b is 5,000 bp with reads tiling all of it. True

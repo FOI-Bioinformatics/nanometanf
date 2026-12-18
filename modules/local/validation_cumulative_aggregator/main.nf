@@ -150,8 +150,10 @@ with open("merged.paf") as fh:
                 hits += 1
                 mapq_sum += mapq; mapq_n += 1
                 identity = -1.0
+                # de:f, the base-level divergence MINIMAP2_VALIDATION's -c
+                # alignment writes; never dv:f, a seed-based estimate.
                 for tag in cols[12:]:
-                    if tag.startswith("dv:f:"):
+                    if tag.startswith("de:f:"):
                         identity = (1.0 - float(tag.split(":")[2])) * 100.0
                         break
                 if identity < 0 and alen > 0:
