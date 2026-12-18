@@ -4,7 +4,7 @@ process BLASTN_VALIDATION {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/blast_seqtk_python:0c6e3044e41ecb64' :
+        'oras://community.wave.seqera.io/library/blast_seqtk_python:715d4e9ba7a16599' :
         'community.wave.seqera.io/library/blast_seqtk_python:0c6e3044e41ecb64' }"
 
     input:
