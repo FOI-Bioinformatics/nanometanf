@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **minimap2 confirmation measures identity from a base-level alignment.**
+  `MINIMAP2_VALIDATION` ran minimap2 without `-c` and took identity from
+  the `dv:f` tag, an estimate from seed matches: it read 99.4% for reads
+  whose base-level identity was 88.6%, while BLAST gave 90 to 94% on the
+  same reads. The module now passes `-c` and takes the gap-compressed
+  divergence `de:f` (else matches over the alignment block); the cumulative
+  aggregator reads the same tag. Reads below `validation_identity_threshold`
+  are no longer confirmed by minimap2, so lower-accuracy reads (older
+  chemistry, fast basecalling) that read Confirmed before can now read
+  Partial. The base-level alignment adds alignment time per task.
+- **`BLASTN_VALIDATION`'s singularity image is a Singularity build.** It
+  named the docker build's tag under `oras://`, which apptainer refuses
+  (14 layers); a singularity run failed at its first BLAST task.
+
 ## [1.12.1] - 2026-12-14
 
 Takes the `--validation_previous_aggregate` that Nanometa Live's on-demand
